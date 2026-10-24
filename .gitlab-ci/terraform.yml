@@ -36,6 +36,7 @@ terraform_validate:
           - exoscale
           - hetzner
           - vsphere
+          - opennebula
           - upcloud
 
 .terraform_apply:
@@ -91,7 +92,7 @@ tf-elastx_cleanup:
 tf-elastx_ubuntu24-calico:
   extends: .terraform_apply
   stage: deploy-part1
-  when: on_success
+  when: manual
   variables:
     <<: *elastx_variables
     PROVIDER: openstack
@@ -116,3 +117,4 @@ tf-elastx_ubuntu24-calico:
     TF_VAR_flavor_k8s_node: 3f73fc93-ec61-4808-88df-2580d94c1a9b      # v1-standard-2
     TF_VAR_image: ubuntu-24.04-server-latest
     TF_VAR_k8s_allowed_remote_ips: '["0.0.0.0/0"]'
+    TESTCASE: $CI_JOB_NAME

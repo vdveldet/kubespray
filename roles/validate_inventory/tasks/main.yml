@@ -6,15 +6,55 @@
 # -> nothing depending on facts or similar cluster state
 # Checks depending on current state (of the nodes or the cluster)
 # should be in roles/kubernetes/preinstall/tasks/0040-verify-settings.yml
+- name: Fail if removed variables are used
+  vars:
+    # Always remove items from this list after the release in comments
+    removed_vars:
+      - apiserver_loadbalancer_domain_name # 2.33.0
+      - kube_apiserver_global_endpoint # 2.33.0
+      - kubeadm_config_api_fqdn # 2.33.0
+      - loadbalancer_apiserver # 2.33.0
+    removed_vars_found: "{{ query('varnames', '^(' + (removed_vars | join('|')) + ')$') }}"
+  assert:
+    that: removed_vars_found | length == 0
+    fail_msg: "Removed variables present: {{ removed_vars_found | join(', ') }}"
+  run_once: true
+
+- name: Check kube_apiserver_endpoint format
+  assert:
+    that:
+      - kube_apiserver_endpoint | urlsplit('scheme') == 'https'
+      - kube_apiserver_endpoint | urlsplit('hostname') is not none
+      - kube_apiserver_endpoint | urlsplit('hostname') | length > 0
+      - kube_apiserver_endpoint | urlsplit('port') is not none
+    msg: "kube_apiserver_endpoint must be in the format 'https://<host>:<port>' (e.g., 'https://lb.example.com:6443')"
+  run_once: true
+  when:
+    - kube_apiserver_endpoint is defined
+    - not ignore_assert_errors
+
+- name: Check kube_apiserver_cluster_internal_endpoint format
+  assert:
+    that:
+      - kube_apiserver_cluster_internal_endpoint | urlsplit('scheme') == 'https'
+      - kube_apiserver_cluster_internal_endpoint | urlsplit('hostname') is not none
+      - kube_apiserver_cluster_internal_endpoint | urlsplit('hostname') | length > 0
+      - kube_apiserver_cluster_internal_endpoint | urlsplit('port') is not none
+    msg: "kube_apiserver_cluster_internal_endpoint must be in the format 'https://<host>:<port>' (e.g., 'https://lb.internal:6443')"
+  run_once: true
+  when:
+    - kube_apiserver_cluster_internal_endpoint is defined
+    - not ignore_assert_errors
+
 - name: Stop if kube_control_plane group is empty
   assert:
-    that: groups.get( 'kube_control_plane' )
+    that: groups.get( 'kube_control_plane' ) != []
   run_once: true
   when: not ignore_assert_errors
 
 - name: Stop if etcd group is empty in external etcd mode
   assert:
-    that: groups.get('etcd') or etcd_deployment_type == 'kubeadm'
+    that: groups.get('etcd') != [] or etcd_deployment_type == 'kubeadm'
     fail_msg: "Group 'etcd' cannot be empty in external etcd mode"
   run_once: true
   when:
@@ -38,11 +78,28 @@
   assert:
     that:
       - download_run_once | type_debug == 'bool'
-      - deploy_netchecker | type_debug == 'bool'
       - download_always_pull | type_debug == 'bool'
       - helm_enabled | type_debug == 'bool'
       - openstack_lbaas_enabled | type_debug == 'bool'
   run_once: true
+  when: not ignore_assert_errors
+
+- name: Stop if feature gates are not dictionaries of booleans
+  assert:
+    that:
+      - lookup('ansible.builtin.vars', item) is mapping
+      - lookup('ansible.builtin.vars', item) | dict2items | rejectattr('value', 'boolean') | length == 0
+    fail_msg: >-
+      {{ item }} must be a dictionary of feature gate names and boolean values.
+      Replace lists such as ["NodeSwap=true"] with {NodeSwap: true}.
+  loop:
+    - kube_feature_gates
+    - kube_apiserver_feature_gates
+    - kube_controller_feature_gates
+    - kube_scheduler_feature_gates
+    - kube_proxy_feature_gates
+    - kubelet_feature_gates
+    - kubeadm_feature_gates
   when: not ignore_assert_errors
 
 - name: Stop if even number of etcd hosts
@@ -59,7 +116,7 @@
 # NOTICE: the check blatantly ignores the inet6-case
 - name: Guarantee that enough network address space is available for all pods
   assert:
-    that: "{{ (kubelet_max_pods | default(110)) | int <= (2 ** (32 - kube_network_node_prefix | int)) - 2 }}"
+    that: (kubelet_max_pods | default(110)) | int <= (2 ** (32 - kube_network_node_prefix | int)) - 2
     msg: "Do not schedule more pods on a node than inet addresses are available."
   when:
     - not ignore_assert_errors
@@ -67,18 +124,10 @@
     - kube_network_plugin not in ['calico', 'none']
     - ipv4_stack | bool
 
-- name: Stop if RBAC is not enabled when dashboard is enabled
-  assert:
-    that: rbac_enabled
-  when:
-    - dashboard_enabled
-    - not ignore_assert_errors
-
 - name: Check cloud_provider value
   assert:
-    that: cloud_provider == 'external'
+    that: cloud_provider in ["", 'external']
   when:
-    - cloud_provider
     - not ignore_assert_errors
 
 - name: Check external_cloud_provider value
@@ -91,7 +140,7 @@
 - name: "Check that kube_service_addresses is a network range"
   assert:
     that:
-      - kube_service_addresses | ansible.utils.ipaddr('net')
+      - kube_service_addresses | ansible.utils.ipaddr('net') is truthy
     msg: "kube_service_addresses = '{{ kube_service_addresses }}' is not a valid network range"
   run_once: true
   when: ipv4_stack | bool
@@ -99,7 +148,7 @@
 - name: "Check that kube_pods_subnet is a network range"
   assert:
     that:
-      - kube_pods_subnet | ansible.utils.ipaddr('net')
+      - kube_pods_subnet | ansible.utils.ipaddr('net') is truthy
     msg: "kube_pods_subnet = '{{ kube_pods_subnet }}' is not a valid network range"
   run_once: true
   when: ipv4_stack | bool
@@ -125,7 +174,7 @@
 - name: "Check that kube_service_addresses_ipv6 is a network range"
   assert:
     that:
-      - kube_service_addresses_ipv6 | ansible.utils.ipaddr('net')
+      - kube_service_addresses_ipv6 | ansible.utils.ipaddr('net') is truthy
     msg: "kube_service_addresses_ipv6 = '{{ kube_service_addresses_ipv6 }}' is not a valid network range"
   run_once: true
   when: ipv6_stack | bool
@@ -133,7 +182,7 @@
 - name: "Check that kube_pods_subnet_ipv6 is a network range"
   assert:
     that:
-      - kube_pods_subnet_ipv6 | ansible.utils.ipaddr('net')
+      - kube_pods_subnet_ipv6 | ansible.utils.ipaddr('net') is truthy
     msg: "kube_pods_subnet_ipv6 = '{{ kube_pods_subnet_ipv6 }}' is not a valid network range"
   run_once: true
   when: ipv6_stack | bool
@@ -167,6 +216,7 @@
       - etcd_deployment_type in ['host', 'docker', 'kubeadm']
       - etcd_deployment_type in ['host', 'kubeadm'] or container_manager == 'docker'
       - container_manager in ['docker', 'crio', 'containerd']
+      - etcd_cert_alt_ips | reject('ansible.utils.ip_address') == []
     msg: The selected choice is not supported
   run_once: true
 
@@ -210,3 +260,13 @@
   when:
     - kube_external_ca_mode
     - not ignore_assert_errors
+
+- name: Download_file | Check if requested Kubernetes are supported
+  assert:
+    that:
+      - kube_version in kubeadm_checksums[image_arch]
+      - kube_version in kubelet_checksums[image_arch]
+      - kube_version in kubectl_checksums[image_arch]
+    msg: >-
+      Kubernetes v{{ kube_version }} is not supported for {{ image_arch }}.
+      Please check roles/kubespray_defaults/vars/main/checksums.yml for supported versions.

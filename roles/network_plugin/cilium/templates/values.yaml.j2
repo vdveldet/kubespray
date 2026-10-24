@@ -7,8 +7,8 @@ image:
   repository: {{ cilium_image_repo }}
   tag: {{ cilium_image_tag }}
 
-k8sServiceHost: "{{ kube_apiserver_global_endpoint | urlsplit('hostname') }}"
-k8sServicePort: "{{ kube_apiserver_global_endpoint | urlsplit('port') }}"
+k8sServiceHost: "{{ _kube_apiserver_cluster_internal_endpoint | urlsplit('hostname') }}"
+k8sServicePort: "{{ _kube_apiserver_cluster_internal_endpoint | urlsplit('port') }}"
 
 ipv4:
   enabled: {{ cilium_enable_ipv4 | to_json }}
@@ -25,7 +25,11 @@ healthPort: {{ cilium_agent_health_port }}
 
 identityAllocationMode: {{ cilium_identity_allocation_mode }}
 
+{% if cilium_tunnel_mode == 'disabled' %}
+routingMode: native
+{% else %}
 tunnelProtocol: {{ cilium_tunnel_mode }}
+{% endif %}
 
 loadBalancer:
   mode: {{ cilium_loadbalancer_mode }}
@@ -62,8 +66,8 @@ cni:
 
 autoDirectNodeRoutes: {{ cilium_auto_direct_node_routes | to_json }}
 
-ipv4NativeRoutingCIDR: {{ cilium_native_routing_cidr }}
-ipv6NativeRoutingCIDR: {{ cilium_native_routing_cidr_ipv6 }}
+ipv4NativeRoutingCIDR: "{{ cilium_native_routing_cidr }}"
+ipv6NativeRoutingCIDR: "{{ cilium_native_routing_cidr_ipv6 }}"
 
 encryption:
   enabled: {{ cilium_encryption_enabled | to_json }}
@@ -109,6 +113,7 @@ hubble:
         tag: {{ cilium_hubble_ui_image_tag }}
   metrics:
     enabled: {{ cilium_hubble_metrics | to_json }}
+    port: {{ cilium_hubble_scrape_port }}
   export:
 {% if cilium_version is version('1.18.0', '>=') %}
     static:
@@ -143,11 +148,21 @@ cgroup:
     enabled: {{ cilium_cgroup_auto_mount | to_json }}
   hostRoot: {{ cilium_cgroup_host_root }}
 
+resources:
+  limits:
+    memory: "{{ cilium_memory_limit }}"
+    cpu: "{{ cilium_cpu_limit }}"
+  requests:
+    memory: "{{ cilium_memory_requests }}"
+    cpu: "{{ cilium_cpu_requests }}"
+
 operator:
   image:
     repository: {{ cilium_operator_image_repo }}
     tag: {{ cilium_operator_image_tag }}
   replicas: {{ cilium_operator_replicas }}
+  prometheus:
+    port: {{ cilium_operator_scrape_port }}
   extraArgs:
     {{ cilium_operator_extra_args | to_nice_yaml(indent=2) | indent(4) }}
   extraVolumes:
@@ -169,15 +184,19 @@ hostFirewall:
 
 policyAuditMode: {{ cilium_policy_audit_mode | to_json }}
 
+prometheus:
+  enabled: {{ cilium_enable_prometheus | to_json }}
+  port: {{ cilium_agent_scrape_port }}
+
 certgen:
   image:
-    repository: {{ cilium_hubble_certgen_image_repo }}
-    tag: {{ cilium_hubble_certgen_image_tag }}
+    repository: {{ cilium_certgen_image_repo }}
+    tag: {{ cilium_certgen_image_tag }}
 
 envoy:
   image:
-    repository: {{ cilium_hubble_envoy_image_repo }}
-    tag: {{ cilium_hubble_envoy_image_tag }}
+    repository: {{ cilium_envoy_image_repo }}
+    tag: {{ cilium_envoy_image_tag }}
 
 extraConfig:
   {{ cilium_config_extra_vars | to_yaml | indent(2) }}

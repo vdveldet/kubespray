@@ -5,9 +5,11 @@ aliases:
     - tico88612
     - vannten
     - yankay
+    - guoard
   kubespray-reviewers:
     - cyclinder
     - erikjiang
+    - guoard
     - mzaian
     - tico88612
     - vannten
