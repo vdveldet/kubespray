@@ -115,7 +115,7 @@ flannel_version: 0.28.10
 flannel_cni_version: 1.7.1-flannel1
 cni_version: "{{ (cni_binary_checksums['amd64'] | dict2items)[0].key }}"
 
-cilium_version: "1.20.3"
+cilium_version: "1.20.5"
 cilium_cli_version: "{{ (ciliumcli_binary_checksums['amd64'] | dict2items)[0].key }}"
 cilium_enable_hubble: false
 
@@ -208,12 +208,11 @@ skopeo_binary_checksum: "{{ skopeo_binary_checksums[image_arch][skopeo_version] 
 # You need to deploy kubernetes cluster on local private development.
 # Also provide the address of your own private registry.
 # And use --insecure-registry options for docker
-kube_proxy_image_repo: "{{ kube_image_repo }}/kube-proxy"
 etcd_image_repo: "{{ quay_image_repo }}/coreos/etcd"
 etcd_image_tag: "v{{ etcd_version }}"
-flannel_image_repo: "{{ docker_image_repo }}/flannel/flannel"
-flannel_image_tag: "{{ '' if flannel_version is version('0.28.6', '>=') and flannel_version is version('0.28.10', '<') else 'v' }}{{ flannel_version }}"
-flannel_init_image_repo: "{{ docker_image_repo }}/flannel/flannel-cni-plugin"
+flannel_image_repo: "{{ github_image_repo }}/flannel-io/flannel"
+flannel_image_tag: "v{{ flannel_version }}"
+flannel_init_image_repo: "{{ github_image_repo }}/flannel-io/flannel-cni-plugin"
 flannel_init_image_tag: "v{{ flannel_cni_version }}"
 calico_node_image_repo: "{{ quay_image_repo }}/calico/node"
 calico_node_image_tag: "v{{ calico_version }}"
@@ -234,13 +233,13 @@ cilium_operator_image_tag: "v{{ cilium_version }}"
 cilium_hubble_relay_image_repo: "{{ quay_image_repo }}/cilium/hubble-relay"
 cilium_hubble_relay_image_tag: "v{{ cilium_version }}"
 cilium_certgen_image_repo: "{{ quay_image_repo }}/cilium/certgen"
-cilium_certgen_image_tag: "v0.4.11"
+cilium_certgen_image_tag: "v0.4.14"
 cilium_hubble_ui_image_repo: "{{ quay_image_repo }}/cilium/hubble-ui"
 cilium_hubble_ui_image_tag: "v0.13.6"
 cilium_hubble_ui_backend_image_repo: "{{ quay_image_repo }}/cilium/hubble-ui-backend"
 cilium_hubble_ui_backend_image_tag: "v0.13.6"
 cilium_envoy_image_repo: "{{ quay_image_repo }}/cilium/cilium-envoy"
-cilium_envoy_image_tag: "v1.38.6-1791537840-00e749f11f69334c625e53fc1ce2fc6c7f34a51f"
+cilium_envoy_image_tag: "v1.39.6-1794557904-dee711ff0e84b106edd0abcdd71961af1b870359"
 kube_ovn_container_image_repo: "{{ docker_image_repo }}/kubeovn/kube-ovn"
 kube_ovn_container_image_tag: "v{{ kube_ovn_version }}"
 kube_ovn_vpc_container_image_repo: "{{ docker_image_repo }}/kubeovn/vpc-nat-gateway"
@@ -258,7 +257,7 @@ kube_vip_version: 1.0.3
 kube_vip_image_repo: "{{ github_image_repo }}/kube-vip/kube-vip{{ '-iptables' if kube_vip_lb_fwdmethod == 'masquerade' else '' }}"
 kube_vip_image_tag: "v{{ kube_vip_version }}"
 nginx_image_repo: "{{ docker_image_repo }}/library/nginx"
-nginx_image_tag: 1.30.1-alpine
+nginx_image_tag: 1.31.9-alpine
 haproxy_image_repo: "{{ docker_image_repo }}/library/haproxy"
 haproxy_image_tag: 3.2.19-alpine
 
@@ -289,7 +288,7 @@ scheduler_plugins_scheduler_image_tag: "v{{ scheduler_plugins_version }}"
 registry_version: "3.1.2"
 registry_image_repo: "{{ docker_image_repo }}/library/registry"
 registry_image_tag: "{{ registry_version }}"
-metrics_server_version: "0.9.0"
+metrics_server_version: "0.9.1"
 metrics_server_image_repo: "{{ kube_image_repo }}/metrics-server/metrics-server"
 metrics_server_image_tag: "v{{ metrics_server_version }}"
 local_volume_provisioner_version: "2.10.0"
@@ -350,13 +349,6 @@ azure_csi_snapshotter_image_tag: "v3.0.3"
 azure_csi_plugin_version: "1.10.0"
 azure_csi_plugin_image_repo: "mcr.microsoft.com/k8s/csi"
 azure_csi_plugin_image_tag: "v{{ azure_csi_plugin_version }}"
-
-gcp_pd_csi_image_repo: "gke.gcr.io"
-gcp_pd_csi_driver_image_tag: "v0.7.0-gke.0"
-gcp_pd_csi_provisioner_image_tag: "v1.5.0-gke.0"
-gcp_pd_csi_attacher_image_tag: "v2.1.1-gke.0"
-gcp_pd_csi_resizer_image_tag: "v0.4.0-gke.0"
-gcp_pd_csi_registrar_image_tag: "v1.2.0-gke.0"
 
 metallb_speaker_image_repo: "{{ quay_image_repo }}/metallb/speaker"
 metallb_controller_image_repo: "{{ quay_image_repo }}/metallb/controller"
